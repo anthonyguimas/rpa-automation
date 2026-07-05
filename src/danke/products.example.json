@@ -1,0 +1,7 @@
+[
+  { "produto": "Teclado Mecânico", "valor": 260.0, "quantidade": 1 },
+  { "produto": "Mouse Sem Fio", "valor": 90.0, "quantidade": 1 },
+  { "produto": "Monitor 24", "valor": 850.0, "quantidade": 1 },
+  { "produto": "Headset Gamer", "valor": 300.0, "quantidade": 1 },
+  { "produto": "Webcam HD", "valor": 180.0, "quantidade": 1 }
+]

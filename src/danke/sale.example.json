@@ -1,0 +1,21 @@
+[
+  {
+    "targetTotal": 1190,
+    "dataFatura": "10/01/2026",
+    "formaPagamento": "Pix",
+    "items": [
+      { "produto": "Monitor 24", "quantidade": 1 },
+      { "produto": "Teclado Mecânico", "quantidade": 1, "desconto": 10 },
+      { "produto": "Mouse Sem Fio", "quantidade": 1 }
+    ]
+  },
+  {
+    "targetTotal": 480,
+    "dataFatura": "10/01/2026",
+    "formaPagamento": "Dinheiro",
+    "items": [
+      { "produto": "Headset Gamer", "quantidade": 1 },
+      { "produto": "Webcam HD", "quantidade": 1 }
+    ]
+  }
+]

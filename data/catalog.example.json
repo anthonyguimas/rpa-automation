@@ -1,0 +1,9 @@
+[
+  {"id": "1001", "name": "Water", "price": 3.5, "category": "drink"},
+  {"id": "1002", "name": "Soda", "price": 7.0, "category": "drink"},
+  {"id": "2001", "name": "Lunch plate", "price": 23.0, "category": "dish"},
+  {"id": "2002", "name": "Soup", "price": 22.0, "category": "dish"},
+  {"id": "3001", "name": "Cake", "price": 30.0, "category": "snack"},
+  {"id": "3002", "name": "Mini pie", "price": 15.0, "category": "snack"},
+  {"id": "4001", "name": "Combo 10 meals", "price": 260.0, "category": "combo"}
+]

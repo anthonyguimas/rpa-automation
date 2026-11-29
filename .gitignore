@@ -70,9 +70,6 @@ web_modules/
 .env.*
 !.env.example
 
-# Dados locais (usar os respectivos .example.json como modelo)
-src/danke/sale.json
-src/danke/products.json
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
@@ -150,3 +147,11 @@ Thumbs.db
 
 # Editor
 .idea/
+
+# Notas da sessão com dados do cliente
+conversa.md
+
+# Local client data: catalog, bank statements and generated plans
+/data/*
+!/data/catalog.example.json
+!/data/settings.example.json

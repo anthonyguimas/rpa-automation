@@ -1,0 +1,7 @@
+{
+  "cardFeeTiers": [
+    { "label": "débito", "rate": 0.02, "paymentMethod": "Débito" },
+    { "label": "crédito", "rate": 0.04, "paymentMethod": "Crédito" }
+  ],
+  "mealVoucherFeeTiers": [{ "label": "vale-refeição", "rate": 0.05, "paymentMethod": "Crédito" }]
+}

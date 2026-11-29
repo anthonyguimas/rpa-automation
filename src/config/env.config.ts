@@ -13,7 +13,15 @@ export interface MaposConfig {
 }
 
 export function loadPlanningConfig(env: NodeJS.ProcessEnv = loadEnv()): PlanningConfig {
-  return { ownPayers: readList(env, 'OWN_PAYERS') }
+  const ownPayers = readList(env, 'OWN_PAYERS')
+
+  if (!ownPayers.length) {
+    throw new AppError(
+      'Variável OWN_PAYERS não definida no .env: sem ela as transferências da dona viram venda',
+    )
+  }
+
+  return { ownPayers }
 }
 
 export function loadMaposConfig(env: NodeJS.ProcessEnv = loadEnv()): MaposConfig {

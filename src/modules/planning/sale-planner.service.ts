@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { brDateToNumber } from '../../utils/date.utils'
 import { formatBrl } from '../../utils/money.utils'
 import type { StatementEntry } from '../statements/statements.types'
@@ -19,7 +20,7 @@ export class SalePlannerService {
 
   plan(entries: StatementEntry[]): SalePlan {
     const sorted = [...entries].sort((a, b) => brDateToNumber(a.date) - brDateToNumber(b.date))
-    const sequenceByDay = new Map<string, number>()
+    const occurrencesById = new Map<string, number>()
     const sales: PlannedSale[] = []
     const ignoredEntries: StatementEntry[] = []
 
@@ -29,11 +30,11 @@ export class SalePlannerService {
         continue
       }
 
-      const dayKey = `${entry.bank}-${brDateToNumber(entry.date)}`
-      const sequence = (sequenceByDay.get(dayKey) ?? 0) + 1
+      const baseId = `${entry.bank}-${brDateToNumber(entry.date)}-${this.fingerprint(entry)}`
+      const occurrence = (occurrencesById.get(baseId) ?? 0) + 1
 
-      sequenceByDay.set(dayKey, sequence)
-      sales.push(this.planEntry(entry, `${dayKey}-${String(sequence).padStart(3, '0')}`))
+      occurrencesById.set(baseId, occurrence)
+      sales.push(this.planEntry(entry, `${baseId}-${occurrence}`))
     }
 
     return { sales, ignoredEntries }
@@ -100,6 +101,13 @@ export class SalePlannerService {
       status,
       notes: notes.join('; '),
     }
+  }
+
+  private fingerprint(entry: StatementEntry): string {
+    return createHash('sha256')
+      .update(`${entry.amount}|${entry.payer}|${entry.description}`)
+      .digest('hex')
+      .slice(0, 8)
   }
 
   private originLabel(entry: StatementEntry): string {

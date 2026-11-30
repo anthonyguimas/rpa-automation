@@ -1,7 +1,9 @@
-import type { MaposSession, RegisteredSale } from '../mapos/mapos.types'
+import { toCents } from '../../utils/money.utils'
+import type { ExistingSale, MaposSession, RegisteredSale } from '../mapos/mapos.types'
 import type { MaposSalesService } from '../mapos/mapos-sales.service'
 import type { PlannedSale } from '../planning/planning.types'
 import type { SaleComposer } from '../planning/sale-composer'
+import type { LaunchRegistry } from './launch.types'
 import type { LaunchRegistryRepository } from './launch-registry.repository'
 import type { PlanValidator } from './plan-validator'
 
@@ -9,6 +11,7 @@ export interface LaunchPreview {
   pending: PlannedSale[]
   invalid: { sale: PlannedSale; errors: string[] }[]
   recomposed: PlannedSale[]
+  possibleDuplicates: { sale: PlannedSale; existing: ExistingSale }[]
   alreadyLaunched: number
   notApproved: { check: number; review: number }
 }
@@ -27,6 +30,7 @@ export class LaunchService {
       pending: [],
       invalid: [],
       recomposed: [],
+      possibleDuplicates: [],
       alreadyLaunched: 0,
       notApproved: { check: 0, review: 0 },
     }
@@ -52,7 +56,7 @@ export class LaunchService {
       else preview.pending.push(sale)
     }
 
-    return preview
+    return this.holdPossibleDuplicates(preview, launched)
   }
 
   async launch(
@@ -81,6 +85,39 @@ export class LaunchService {
       await this.registry.save(registry)
       onLaunched(sale, result)
     }
+  }
+
+  private async holdPossibleDuplicates(
+    preview: LaunchPreview,
+    launched: LaunchRegistry,
+  ): Promise<LaunchPreview> {
+    if (!preview.pending.length) return preview
+
+    const launchedSaleIds = new Set(Object.values(launched).map((sale) => sale.saleId))
+    const dates = [...new Set(preview.pending.map((sale) => sale.date))]
+    const unmatched = (await this.sales.findSalesOn(dates)).filter(
+      (existing) => !launchedSaleIds.has(existing.saleId),
+    )
+    const pending: PlannedSale[] = []
+
+    for (const sale of preview.pending) {
+      const index = sale.duplicateChecked
+        ? -1
+        : unmatched.findIndex(
+            (existing) =>
+              existing.date === sale.date && toCents(existing.total) === toCents(sale.saleAmount),
+          )
+
+      if (index === -1) {
+        pending.push(sale)
+        continue
+      }
+
+      preview.possibleDuplicates.push({ sale, existing: unmatched[index] })
+      unmatched.splice(index, 1)
+    }
+
+    return { ...preview, pending }
   }
 
   private withItems(sale: PlannedSale): PlannedSale {

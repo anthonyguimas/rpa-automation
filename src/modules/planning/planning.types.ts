@@ -27,4 +27,5 @@ export interface PlannedSale {
   priceAdjustment: number
   status: PlannedSaleStatus
   notes: string
+  duplicateChecked?: boolean
 }

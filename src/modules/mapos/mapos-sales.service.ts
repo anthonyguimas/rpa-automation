@@ -1,7 +1,20 @@
 import { AppError } from '../../common/errors'
+import { brDateToNumber, isBrDate } from '../../utils/date.utils'
 import { parseBrl } from '../../utils/money.utils'
-import type { MaposSession, RegisteredSale, SaleInput, SaleItemInput } from './mapos.types'
-import { isSuccessResult, readInputValue, readSaleNumber } from './mapos-html.parser'
+import type {
+  ExistingSale,
+  MaposSession,
+  RegisteredSale,
+  SaleInput,
+  SaleItemInput,
+} from './mapos.types'
+import {
+  isSuccessResult,
+  parseSalesListing,
+  readInputValue,
+  readSaleNumber,
+  readSaleTotal,
+} from './mapos-html.parser'
 import type { MaposHttpClient } from './mapos-http.client'
 
 interface ProductOption {
@@ -37,6 +50,36 @@ export class MaposSalesService {
     await this.invoice(saleId, summary, sale)
 
     return { saleId, saleNumber: summary.saleNumber, total: summary.total }
+  }
+
+  async findSalesOn(dates: string[]): Promise<ExistingSale[]> {
+    const wanted = new Set(dates)
+    const oldestDate = Math.min(...dates.map(brDateToNumber))
+    const sales: ExistingSale[] = []
+
+    for (let offset = 0; offset < 2000; offset += 10) {
+      const rows = parseSalesListing(
+        await this.http.getText(`/index.php/vendas/gerenciar/${offset}`),
+      )
+
+      if (!rows.length) break
+
+      for (const row of rows.filter((candidate) => wanted.has(candidate.date))) {
+        const total = readSaleTotal(
+          await this.http.getText(`/index.php/vendas/visualizar/${row.saleId}`),
+        )
+
+        if (total !== undefined) sales.push({ ...row, total })
+      }
+
+      const pageIsOlder = rows.every(
+        (row) => !isBrDate(row.date) || brDateToNumber(row.date) < oldestDate,
+      )
+
+      if (pageIsOlder) break
+    }
+
+    return sales
   }
 
   private async createSale(session: MaposSession, date: string): Promise<string> {

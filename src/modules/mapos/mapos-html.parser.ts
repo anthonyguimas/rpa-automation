@@ -19,14 +19,26 @@ export function parseSalesListing(html: string): SaleListingRow[] {
 
       if (!saleId) return []
 
+      const cells = row
+        .split(/<td/)
+        .slice(1)
+        .map((cell) => stripTags(`<td${cell}`))
+
       return [
         {
           saleId,
-          saleNumber: Number(row.match(/<td[^>]*>\s*(\d+)\s*<\/td>/)?.[1]),
+          saleNumber: Number(cells[0]),
+          date: cells[1] ?? '',
           hasNfce: !row.includes('title="Gerar Nota Consumidor"'),
         },
       ]
     })
+}
+
+export function readSaleTotal(html: string): number | undefined {
+  const total = stripTags(html).match(/Valor Total: R\$ ([\d.,]+)/)?.[1]
+
+  return total === undefined ? undefined : Number(total.replaceAll('.', '').replace(',', '.'))
 }
 
 export function isSuccessResult(body: string): boolean {
@@ -43,4 +55,12 @@ export function parseJsonObject(body: string): Record<string, unknown> | undefin
   } catch {
     return undefined
   }
+}
+
+function stripTags(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 }

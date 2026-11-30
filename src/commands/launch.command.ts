@@ -15,7 +15,9 @@ export class LaunchCommand implements Command {
   ) {}
 
   async run(args: string[]): Promise<void> {
-    const preview = await this.launcher.preview(await this.plans.load())
+    const plan = await this.plans.load()
+    const session = await this.session.login()
+    const preview = await this.launcher.preview(plan)
 
     for (const sale of preview.recomposed) {
       logger.info(
@@ -23,9 +25,16 @@ export class LaunchCommand implements Command {
       )
     }
 
+    for (const { sale, existing } of preview.possibleDuplicates) {
+      logger.warn(
+        `${sale.id} (${sale.date}, R$ ${formatBrl(sale.saleAmount)}): já existe a venda #${existing.saleNumber} com a mesma data e valor. Não será lançada; se for outra venda, marque "duplicateChecked": true no plano.`,
+      )
+    }
+
     logger.info(
       {
         jaLancadas: preview.alreadyLaunched,
+        possiveisDuplicadas: preview.possibleDuplicates.length,
         conferir: preview.notApproved.check,
         revisar: preview.notApproved.review,
         aLancar: preview.pending.length,
@@ -53,7 +62,7 @@ export class LaunchCommand implements Command {
       return
     }
 
-    await this.launcher.launch(await this.session.login(), preview.pending, (sale, result) =>
+    await this.launcher.launch(session, preview.pending, (sale, result) =>
       logger.info(
         `${sale.id} → venda #${result.saleNumber} ${sale.date} R$ ${formatBrl(result.total)} ${sale.paymentMethod}`,
       ),

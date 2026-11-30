@@ -38,5 +38,13 @@ export interface RegisteredSale {
 export interface SaleListingRow {
   saleId: string
   saleNumber: number
+  date: string
   hasNfce: boolean
+}
+
+export interface ExistingSale {
+  saleId: string
+  saleNumber: number
+  date: string
+  total: number
 }

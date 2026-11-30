@@ -1,4 +1,4 @@
-import type { MaposSession } from '../mapos/mapos.types'
+import type { ExistingSale, MaposSession } from '../mapos/mapos.types'
 import type { MaposSalesService } from '../mapos/mapos-sales.service'
 import type { PlannedSale } from '../planning/planning.types'
 import { SaleComposer } from '../planning/sale-composer'
@@ -29,7 +29,7 @@ describe('LaunchService', () => {
     ...overrides,
   })
 
-  const setup = (registry: LaunchRegistry = {}) => {
+  const setup = (registry: LaunchRegistry = {}, existingSales: ExistingSale[] = []) => {
     const stored: LaunchRegistry = { ...registry }
     const registryRepository = {
       load: jest.fn(async () => ({ ...stored })),
@@ -37,6 +37,7 @@ describe('LaunchService', () => {
     } as unknown as LaunchRegistryRepository
     const sales = {
       registerSale: jest.fn(async () => ({ saleId: '900', saleNumber: '540', total: 46 })),
+      findSalesOn: jest.fn(async () => existingSales),
     } as unknown as MaposSalesService
     const service = new LaunchService(
       new PlanValidator(catalog),
@@ -92,5 +93,46 @@ describe('LaunchService', () => {
     expect(sales.registerSale).toHaveBeenCalledTimes(1)
     expect(launched).toEqual(['pending'])
     expect(stored.pending).toMatchObject({ saleId: '900', saleNumber: '540', amount: 46 })
+  })
+
+  it('holds a sale that matches one typed in by hand on the same day, one for one', async () => {
+    const manual: ExistingSale = { saleId: '50', saleNumber: 180, date: '01/11/2026', total: 46 }
+    const { service } = setup({}, [manual])
+    const preview = await service.preview([plannedSale('first'), plannedSale('second')])
+
+    expect(
+      preview.possibleDuplicates.map(({ sale, existing }) => [sale.id, existing.saleNumber]),
+    ).toEqual([['first', 180]])
+    expect(preview.pending.map((sale) => sale.id)).toEqual(['second'])
+  })
+
+  it('launches a sale marked as checked even when the amount matches', async () => {
+    const manual: ExistingSale = { saleId: '50', saleNumber: 180, date: '01/11/2026', total: 46 }
+    const { service } = setup({}, [manual])
+    const preview = await service.preview([plannedSale('checked', { duplicateChecked: true })])
+
+    expect(preview.possibleDuplicates).toEqual([])
+    expect(preview.pending.map((sale) => sale.id)).toEqual(['checked'])
+  })
+
+  it('ignores sales that this tool launched itself', async () => {
+    const ours: ExistingSale = { saleId: '900', saleNumber: 540, date: '01/11/2026', total: 46 }
+    const { service } = setup(
+      {
+        earlier: {
+          saleId: '900',
+          saleNumber: '540',
+          date: '01/11/2026',
+          amount: 46,
+          paymentMethod: 'Pix',
+          launchedAt: '',
+        },
+      },
+      [ours],
+    )
+    const preview = await service.preview([plannedSale('new')])
+
+    expect(preview.possibleDuplicates).toEqual([])
+    expect(preview.pending.map((sale) => sale.id)).toEqual(['new'])
   })
 })

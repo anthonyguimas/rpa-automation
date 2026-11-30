@@ -11,5 +11,7 @@ export function toCsvDocument(lines: string[]): string {
 function escapeCell(cell: CsvCell): string {
   const text = String(cell)
 
-  return /[";\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  const needsQuotes = ['"', ';', '\n'].some((character) => text.includes(character))
+
+  return needsQuotes ? `"${text.replaceAll('"', '""')}"` : text
 }

@@ -11,13 +11,13 @@ export function parseNubankStatement(lines: TextLine[]): RawEntry[] {
 
     if (dayHeader) date = `${dayHeader[1]}/${monthNumber(dayHeader[2])}/${dayHeader[3]}`
 
-    if (/Total de entradas/.test(line.text) && date) {
+    if (line.text.includes('Total de entradas') && date) {
       inInflows = true
       current = undefined
       continue
     }
 
-    if (/Total de saídas|Saldo do dia/.test(line.text)) {
+    if (['Total de saídas', 'Saldo do dia'].some((label) => line.text.includes(label))) {
       inInflows = false
       current = undefined
       continue
@@ -26,7 +26,9 @@ export function parseNubankStatement(lines: TextLine[]): RawEntry[] {
     if (!inInflows) continue
 
     const type = line.cells.find((cell) => cell.x >= 110 && cell.x < 250)
-    const amount = line.cells.find((cell) => cell.x >= 480 && /^[\d.]+,\d{2}$/.test(cell.text))
+    const amount = line.cells.find(
+      (cell) => cell.x >= 480 && cell.text.match(/^[\d.]+,\d{2}$/) !== null,
+    )
     const counterparty = line.cells
       .filter((cell) => cell.x >= 250 && cell.x < 480)
       .map((cell) => cell.text)

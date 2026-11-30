@@ -42,7 +42,7 @@ export class MaposHttpClient {
 
     this.storeCookies(response)
 
-    const redirectsToLogin = /mapos\/login/.test(response.headers.get('location') ?? '')
+    const redirectsToLogin = (response.headers.get('location') ?? '').includes('mapos/login')
 
     if (redirectsToLogin && !path.includes('/mapos/')) {
       throw new AppError(`Sessão do MapOS expirou em ${path}`)

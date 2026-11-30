@@ -29,16 +29,19 @@ export class EntryClassifierService {
   }
 
   private classifyStone(entry: RawEntry): Classification {
-    if (/^Recebimento (de )?vendas/i.test(entry.payer)) {
+    const payer = normalizeText(entry.payer)
+    const description = normalizeText(entry.description)
+
+    if (['recebimento vendas', 'recebimento de vendas'].some((label) => payer.startsWith(label))) {
       return {
         kind: 'card',
         decision: 'sale',
-        paymentMethod: /D[ée]bito/i.test(entry.description) ? 'Débito' : 'Crédito',
+        paymentMethod: description.includes('debito') ? 'Débito' : 'Crédito',
         reason: 'cartão na maquininha (valor já sem a taxa da Stone)',
       }
     }
 
-    if (/Pix \| Maquininha/i.test(entry.description)) {
+    if (description.includes('pix | maquininha')) {
       return {
         kind: 'pix-terminal',
         decision: 'sale',
@@ -47,7 +50,7 @@ export class EntryClassifierService {
       }
     }
 
-    if (/Transfer[êe]ncia \| Pix/i.test(entry.description)) {
+    if (description.includes('transferencia | pix')) {
       return this.isOwnPayer(entry.payer)
         ? this.ownTransfer()
         : {
@@ -58,7 +61,9 @@ export class EntryClassifierService {
           }
     }
 
-    if (/PLUXEE|SODEXO|ALELO|TICKET|VR BENEF/i.test(entry.payer)) {
+    if (
+      ['pluxee', 'sodexo', 'alelo', 'ticket', 'vr benef'].some((issuer) => payer.includes(issuer))
+    ) {
       return entry.amount < 1
         ? {
             kind: 'validation-deposit',
@@ -78,7 +83,9 @@ export class EntryClassifierService {
   }
 
   private classifyNubank(entry: RawEntry): Classification {
-    if (/IFOOD/i.test(entry.payer)) {
+    const description = normalizeText(entry.description)
+
+    if (normalizeText(entry.payer).includes('ifood')) {
       return {
         kind: 'ifood',
         decision: 'sale',
@@ -87,7 +94,7 @@ export class EntryClassifierService {
       }
     }
 
-    if (/Cr[ée]dito em conta/i.test(entry.description)) {
+    if (description.includes('credito em conta')) {
       return {
         kind: 'account-credit',
         decision: 'sale',
@@ -98,7 +105,7 @@ export class EntryClassifierService {
 
     if (this.isOwnPayer(entry.payer)) return this.ownTransfer()
 
-    if (/empr[ée]stimo|rendimento|resgate/i.test(entry.description)) {
+    if (['emprestimo', 'rendimento', 'resgate'].some((word) => description.includes(word))) {
       return { kind: 'not-a-sale', decision: 'ignore', paymentMethod: 'Pix', reason: 'não é venda' }
     }
 

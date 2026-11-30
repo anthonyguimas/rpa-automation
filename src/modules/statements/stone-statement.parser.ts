@@ -13,9 +13,7 @@ export function parseStoneStatement(lines: TextLine[]): RawEntry[] {
     if (movement !== 'Entrada' || amount.startsWith('-')) return []
 
     const parts = descriptions.get(anchor) ?? []
-    const typeIndex = parts.findIndex((part) =>
-      /\||^Antecipa|^Valor referente|^Maestro/i.test(part),
-    )
+    const typeIndex = parts.findIndex(isTransactionType)
     const payerParts = typeIndex > 0 ? parts.slice(0, typeIndex) : parts.slice(0, 1)
     const typeParts = typeIndex >= 0 ? parts.slice(typeIndex) : []
 
@@ -34,7 +32,14 @@ export function parseStoneStatement(lines: TextLine[]): RawEntry[] {
 function isAnchor(line: TextLine): boolean {
   const first = line.cells[0]
 
-  return !!first && first.x < 70 && /^\d{2}\/\d{2}\/\d{2}$/.test(first.text)
+  return !!first && first.x < 70 && first.text.match(/^\d{2}\/\d{2}\/\d{2}$/) !== null
+}
+
+function isTransactionType(part: string): boolean {
+  return (
+    part.includes('|') ||
+    ['Antecipa', 'Valor referente', 'Maestro'].some((prefix) => part.startsWith(prefix))
+  )
 }
 
 function cellBetween(line: TextLine, minX: number, maxX: number): string | undefined {

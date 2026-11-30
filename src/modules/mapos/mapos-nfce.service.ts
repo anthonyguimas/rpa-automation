@@ -1,6 +1,6 @@
 import { AppError } from '../../common/errors'
 import type { SaleListingRow } from './mapos.types'
-import { parseSalesListing } from './mapos-html.parser'
+import { parseJsonObject, parseSalesListing } from './mapos-html.parser'
 import type { MaposHttpClient } from './mapos-http.client'
 
 interface NfceEmissionResponse {
@@ -40,7 +40,7 @@ export class MaposNfceService {
       email,
     })
 
-    if (!/"status"\s*:\s*"sucesso"/.test(await response.text())) {
+    if (parseJsonObject(await response.text())?.status !== 'sucesso') {
       throw new AppError(`Falhou o envio por e-mail da NFCe da venda ${saleId}`)
     }
   }

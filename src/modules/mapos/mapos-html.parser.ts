@@ -30,5 +30,17 @@ export function parseSalesListing(html: string): SaleListingRow[] {
 }
 
 export function isSuccessResult(body: string): boolean {
-  return /"result"\s*:\s*true/.test(body)
+  return parseJsonObject(body)?.result === true
+}
+
+export function parseJsonObject(body: string): Record<string, unknown> | undefined {
+  try {
+    const value: unknown = JSON.parse(body)
+
+    return typeof value === 'object' && value !== null
+      ? (value as Record<string, unknown>)
+      : undefined
+  } catch {
+    return undefined
+  }
 }

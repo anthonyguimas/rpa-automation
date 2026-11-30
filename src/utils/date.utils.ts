@@ -1,5 +1,5 @@
 export function isBrDate(date: string): boolean {
-  return /^\d{2}\/\d{2}\/\d{4}$/.test(date)
+  return date.match(/^\d{2}\/\d{2}\/\d{4}$/) !== null
 }
 
 export function brDateToNumber(date: string): number {

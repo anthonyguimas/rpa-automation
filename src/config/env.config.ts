@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { config as loadDotenv } from 'dotenv'
 import { AppError } from '../common/errors'
 
@@ -41,7 +42,12 @@ export function loadTelegramConfig(env: NodeJS.ProcessEnv = loadEnv()): Telegram
     token: readRequired(env, 'TELEGRAM_BOT_TOKEN'),
     allowedChatIds,
     webhook: webhookUrl
-      ? { url: webhookUrl, secret: readRequired(env, 'TELEGRAM_WEBHOOK_SECRET') }
+      ? {
+          url: webhookUrl,
+          secret: createHash('sha256')
+            .update(readRequired(env, 'TELEGRAM_WEBHOOK_SECRET'))
+            .digest('hex'),
+        }
       : undefined,
     port: Number(env.PORT) || 3000,
   }

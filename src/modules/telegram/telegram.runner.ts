@@ -57,8 +57,8 @@ export class TelegramRunner {
       }),
     )
 
-    await new Promise<void>((resolve) => server.listen(this.config.port, resolve))
     await this.client.setWebhook(`${webhook.url}/telegram`, webhook.secret)
+    await new Promise<void>((resolve) => server.listen(this.config.port, resolve))
     logger.info({ port: this.config.port }, 'Bot no ar, recebendo mensagens pelo webhook')
     await new Promise((resolve) => server.on('close', resolve))
   }

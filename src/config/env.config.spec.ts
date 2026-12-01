@@ -37,11 +37,12 @@ describe('env config', () => {
     const render = loadTelegramConfig({
       TELEGRAM_BOT_TOKEN: 'token',
       RENDER_EXTERNAL_URL: 'https://bot.onrender.com/',
-      TELEGRAM_WEBHOOK_SECRET: 'secret',
+      TELEGRAM_WEBHOOK_SECRET: 'a+b/c=',
       PORT: '10000',
     })
 
-    expect(render.webhook).toEqual({ url: 'https://bot.onrender.com', secret: 'secret' })
+    expect(render.webhook?.url).toBe('https://bot.onrender.com')
+    expect(render.webhook?.secret).toMatch(/^[0-9a-f]{64}$/)
     expect(render.port).toBe(10000)
   })
 

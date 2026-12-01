@@ -1,12 +1,17 @@
 import { join } from 'node:path'
 import type { CompositionRules } from './modules/planning/sale-composer'
 
+export const DATA_DIR = 'data'
 export const STATEMENTS_DIR = join('data', 'statements')
-export const CATALOG_FILE = join('data', 'catalog.json')
-export const SETTINGS_FILE = join('data', 'settings.json')
-export const PLAN_JSON_FILE = join('data', 'output', 'plan.json')
 export const PLAN_CSV_FILE = join('data', 'output', 'plan.csv')
-export const LAUNCH_REGISTRY_FILE = join('data', 'output', 'launched.json')
+
+export const DOCUMENT_KEYS = {
+  catalog: 'catalog',
+  settings: 'settings',
+  plan: 'output/plan',
+  launchRegistry: 'output/launched',
+  statementInbox: 'output/statement-inbox',
+}
 
 export const DEFAULT_COMPOSITION_RULES: CompositionRules = {
   maxPriceAdjustment: 1,

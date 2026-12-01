@@ -12,6 +12,41 @@ export interface MaposConfig {
   nfceEmail: string
 }
 
+export interface TelegramConfig {
+  token: string
+  allowedChatIds: number[]
+  webhook?: { url: string; secret: string }
+  port: number
+}
+
+export function loadDatabaseUrl(env: NodeJS.ProcessEnv = loadEnv()): string | undefined {
+  return env.DATABASE_URL?.trim() || undefined
+}
+
+export function loadTelegramConfig(env: NodeJS.ProcessEnv = loadEnv()): TelegramConfig {
+  const allowedChatIds = readList(env, 'TELEGRAM_ALLOWED_CHAT_IDS').map(Number)
+
+  if (allowedChatIds.some((id) => !Number.isInteger(id))) {
+    throw new AppError(
+      'TELEGRAM_ALLOWED_CHAT_IDS deve ser uma lista de números separados por vírgula',
+    )
+  }
+
+  const webhookUrl = (env.TELEGRAM_WEBHOOK_URL?.trim() || env.RENDER_EXTERNAL_URL?.trim())?.replace(
+    /\/$/,
+    '',
+  )
+
+  return {
+    token: readRequired(env, 'TELEGRAM_BOT_TOKEN'),
+    allowedChatIds,
+    webhook: webhookUrl
+      ? { url: webhookUrl, secret: readRequired(env, 'TELEGRAM_WEBHOOK_SECRET') }
+      : undefined,
+    port: Number(env.PORT) || 3000,
+  }
+}
+
 export function loadPlanningConfig(env: NodeJS.ProcessEnv = loadEnv()): PlanningConfig {
   const ownPayers = readList(env, 'OWN_PAYERS')
 

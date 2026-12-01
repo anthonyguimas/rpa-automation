@@ -1,5 +1,5 @@
 import { AppError } from '../common/errors'
-import { loadMaposConfig, loadPlanningConfig } from './env.config'
+import { loadMaposConfig, loadPlanningConfig, loadTelegramConfig } from './env.config'
 
 describe('env config', () => {
   it('reads the owner names as a list', () => {
@@ -23,5 +23,34 @@ describe('env config', () => {
     expect(config.baseUrl).toBe('https://erp.example.com')
     expect(config.nfceEmail).toBe('user@example.com')
     expect(() => loadMaposConfig({ EMAIL: 'user@example.com' })).toThrow(AppError)
+  })
+
+  it('polls Telegram locally and uses the webhook on Render', () => {
+    const local = loadTelegramConfig({
+      TELEGRAM_BOT_TOKEN: 'token',
+      TELEGRAM_ALLOWED_CHAT_IDS: '123, -456',
+    })
+
+    expect(local.allowedChatIds).toEqual([123, -456])
+    expect(local.webhook).toBeUndefined()
+
+    const render = loadTelegramConfig({
+      TELEGRAM_BOT_TOKEN: 'token',
+      RENDER_EXTERNAL_URL: 'https://bot.onrender.com/',
+      TELEGRAM_WEBHOOK_SECRET: 'secret',
+      PORT: '10000',
+    })
+
+    expect(render.webhook).toEqual({ url: 'https://bot.onrender.com', secret: 'secret' })
+    expect(render.port).toBe(10000)
+  })
+
+  it('refuses a webhook without a secret and chat ids that are not numbers', () => {
+    expect(() =>
+      loadTelegramConfig({ TELEGRAM_BOT_TOKEN: 'token', RENDER_EXTERNAL_URL: 'https://x' }),
+    ).toThrow(AppError)
+    expect(() =>
+      loadTelegramConfig({ TELEGRAM_BOT_TOKEN: 'token', TELEGRAM_ALLOWED_CHAT_IDS: 'me' }),
+    ).toThrow(AppError)
   })
 })

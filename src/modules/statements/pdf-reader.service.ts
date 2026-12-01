@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import type { TextLine } from './statements.types'
 
 interface PdfTextItem {
@@ -7,10 +6,10 @@ interface PdfTextItem {
 }
 
 export class PdfReaderService {
-  async readLines(path: string): Promise<TextLine[]> {
+  async readLines(data: Uint8Array): Promise<TextLine[]> {
     const pdfjs = await this.loadPdfjs()
-    const data = new Uint8Array(await readFile(path))
-    const document = await pdfjs.getDocument({ data, useSystemFonts: true }).promise
+    const document = await pdfjs.getDocument({ data: new Uint8Array(data), useSystemFonts: true })
+      .promise
 
     const lines: TextLine[] = []
 

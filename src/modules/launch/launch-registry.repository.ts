@@ -1,19 +1,15 @@
-import { existsSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { DOCUMENT_KEYS } from '../../consts'
+import type { DocumentStore } from '../storage/document-store'
 import type { LaunchRegistry } from './launch.types'
 
 export class LaunchRegistryRepository {
-  constructor(private readonly file: string) {}
+  constructor(private readonly store: DocumentStore) {}
 
   async load(): Promise<LaunchRegistry> {
-    if (!existsSync(this.file)) return {}
-
-    return JSON.parse(await readFile(this.file, 'utf-8')) as LaunchRegistry
+    return (await this.store.read<LaunchRegistry>(DOCUMENT_KEYS.launchRegistry)) ?? {}
   }
 
   async save(registry: LaunchRegistry): Promise<void> {
-    await mkdir(dirname(this.file), { recursive: true })
-    await writeFile(this.file, JSON.stringify(registry, null, 2))
+    await this.store.write(DOCUMENT_KEYS.launchRegistry, registry)
   }
 }

@@ -1,17 +1,19 @@
-import { readFile } from 'node:fs/promises'
 import { AppError } from '../../common/errors'
+import { DOCUMENT_KEYS } from '../../consts'
+import type { DocumentStore } from '../storage/document-store'
 import type { Product } from './catalog.types'
 
 export class CatalogRepository {
-  constructor(private readonly file: string) {}
+  constructor(private readonly store: DocumentStore) {}
 
   async findAll(): Promise<Product[]> {
-    const content = await readFile(this.file, 'utf-8').catch(() => {
+    const products = await this.store.read<Product[]>(DOCUMENT_KEYS.catalog)
+
+    if (!products) {
       throw new AppError(
-        `Catálogo não encontrado em ${this.file} (use data/catalog.example.json como modelo)`,
+        'Catálogo não encontrado (use data/catalog.example.json como modelo em data/catalog.json)',
       )
-    })
-    const products = JSON.parse(content) as Product[]
+    }
 
     for (const [index, product] of products.entries()) this.assertValid(product, index)
 

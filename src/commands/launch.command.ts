@@ -11,7 +11,6 @@ export class LaunchCommand implements Command {
     private readonly plans: PlanRepository,
     private readonly launcher: LaunchService,
     private readonly session: MaposSessionService,
-    private readonly registryFile: string,
   ) {}
 
   async run(args: string[]): Promise<void> {
@@ -67,6 +66,6 @@ export class LaunchCommand implements Command {
         `${sale.id} → venda #${result.saleNumber} ${sale.date} R$ ${formatBrl(result.total)} ${sale.paymentMethod}`,
       ),
     )
-    logger.info(`Vendas lançadas e faturadas. Registro em ${this.registryFile}`)
+    logger.info('Vendas lançadas e faturadas.')
   }
 }

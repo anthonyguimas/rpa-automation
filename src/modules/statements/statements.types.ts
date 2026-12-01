@@ -37,3 +37,14 @@ export interface StatementEntry extends RawEntry {
   paymentMethod: PaymentMethod
   reason: string
 }
+
+export interface StatementFile {
+  name: string
+  data: Uint8Array
+}
+
+export interface StatementReading {
+  name: string
+  bank: Bank
+  entries: StatementEntry[]
+}

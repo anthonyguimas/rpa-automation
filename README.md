@@ -1,64 +1,120 @@
 # rpa-automation
 
-Automação que lê os extratos bancários (Stone e Nubank), monta as vendas com o mínimo de itens por nota, lança no MapOS e emite as NFCe. Funciona pela linha de comando ou por um bot do Telegram.
+Reads bank statement PDFs (Stone and Nubank), turns the incoming payments into planned sales, registers the approved ones in the MapOS ERP and issues the NFC-e (Brazil's electronic consumer receipt). It runs from the command line or through a Telegram bot.
 
-## Fluxo
+Nothing is sent to the ERP by default: `launch` and `nfce` only simulate until you confirm.
 
+## How it works
+
+```mermaid
+flowchart LR
+    A[Statement PDFs] --> B[Parse and classify entries]
+    B --> C[Plan sales]
+    C --> D{Status}
+    D -- check / review --> E[Human review]
+    E --> F[Simulate launch]
+    D -- ok --> F
+    F -- confirm --> G[Register in MapOS]
+    G --> H[Simulate NFC-e]
+    H -- confirm --> I[Issue NFC-e]
 ```
-npm run plan                → lê data/statements/*.pdf e gera data/output/plan.json + plan.csv
-(ajuste no plan.json as vendas "check" e "review" e troque o status para "ok")
-npm run launch              → simula: valida o plano e mostra o que seria lançado
-npm run launch -- --confirm → lança e fatura as vendas "ok"
-(validação do relatório financeiro no MapOS)
-npm run nfce                → simula a emissão
-npm run nfce -- --confirm   → emite as NFCe (use --no-email para não enviar por e-mail)
+
+1. **Parse:** reads each PDF, detects the bank and classifies every entry. Transfers from the owner, loans and investment income are left out.
+2. **Plan:** card and meal voucher payments arrive with fees already deducted, so the original amount is estimated from the configured fee rates.
+3. **Suggest items:** bank statements don't say what was sold. The planner suggests catalog items that match the amount, and may adjust a unit price within a set limit. **These are suggestions, not a record of the sale: check them against the real sale before issuing a receipt.**
+4. **Review:** sales the planner resolves are marked `ok` automatically, including their suggested items. Those with an uncertain amount are marked `check`, and those it can't resolve are marked `review`. These two are not launched until someone approves it.
+5. **Launch and issue:** registers the sales, then issues the receipts.
+
+### Safeguards
+
+- Sales already launched are recorded, so they are never launched twice.
+- Before launching, sales already in the ERP with the same date and amount are held as possible duplicates.
+- Amounts are compared in cents, which avoids floating-point errors.
+- The Telegram bot only answers allowed chat IDs, and the webhook checks a secret token.
+
+## Stack
+
+TypeScript, Node.js 22+, PostgreSQL (optional), pdf.js, Pino, Jest and Biome.
+
+The code uses constructor injection and is organized by module (`statements`, `planning`, `launch`, `mapos`, `nfce`, `storage`, `telegram`). Storage sits behind one interface, with file, PostgreSQL and in-memory versions.
+
+## Getting started
+
+```bash
+npm install
+cp .env.example .env
+cp data/catalog.example.json data/catalog.json
+cp data/settings.example.json data/settings.json
 ```
 
-- `plan` não sobrescreve um plano existente sem `--overwrite`.
-- Uma venda "ok" sem `items` tem a composição refeita a partir do `saleAmount` na hora do `launch`.
-- Vendas já lançadas ficam registradas (`data/output/launched.json` ou o banco) e nunca são lançadas ou emitidas duas vezes.
+Then:
 
-## Bot do Telegram
+1. Fill in `.env`.
+2. Put your products in `data/catalog.json`. Each `id` must be the product's id in MapOS.
+3. Set your card and meal voucher fees in `data/settings.json`.
+4. Put the statement PDFs in `data/statements/`.
 
-Mande os PDFs dos extratos no chat do bot. O banco é reconhecido pelo nome do arquivo ou pelo conteúdo.
+Customer data stays in `data/`, which is ignored by git except for the example files.
 
-1. **Gerar plano**: o bot responde com o `plano.csv` e uma mensagem por venda a conferir ou revisar, com os botões Aprovar e Descartar. Para mudar o valor de uma venda, responda a mensagem dela com o valor certo (ex.: `52,90`).
-2. **Simular lançamento**: mostra o que seria lançado, as possíveis duplicadas (botão "É outra venda") e as vendas com erro. O botão **Lançar** só aparece quando não há erros.
-3. **Simular NFCe** (depois de conferir o relatório financeiro no MapOS): mostra as notas a emitir, com os botões para emitir com ou sem e-mail.
+### Command line
 
-Comandos: `/plano`, `/pendentes`, `/lancar`, `/nfce`, `/limpar` (descarta os extratos recebidos) e `/backup` (todos os dados em JSON).
-
-O bot só responde aos chats em `TELEGRAM_ALLOWED_CHAT_IDS`. Com a lista vazia, ele responde informando o id do chat, para você liberar.
-
-Para rodar no seu computador: `npm run bot` (busca as mensagens no Telegram, sem precisar de webhook).
-
-## Dados
-
-Sem `DATABASE_URL`, tudo fica em `data/` (catálogo, taxas, plano e vendas lançadas). Com `DATABASE_URL`, os mesmos documentos ficam na tabela `documents` do Postgres, tanto para o bot quanto para a linha de comando. `npm run push-data` envia os arquivos de `data/` para o banco.
-
-## Deploy grátis (Render + Neon)
-
-1. **Bot**: crie no [@BotFather](https://t.me/BotFather) com `/newbot` e guarde o token.
-2. **Banco**: crie um projeto no [Neon](https://neon.com) e copie a connection string. Coloque em `DATABASE_URL` no `.env` e rode `npm run push-data`.
-3. **Servidor**: no [Render](https://render.com), crie um Blueprint apontando para este repositório. O `render.yaml` cria o serviço web gratuito e pede as variáveis: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_CHAT_IDS`, `DATABASE_URL`, `BASE_URL`, `EMAIL`, `PASSWORD`, `NFCE_EMAIL` e `OWN_PAYERS`. O `TELEGRAM_WEBHOOK_SECRET` é gerado sozinho.
-4. Ao subir, o bot registra o webhook em `RENDER_EXTERNAL_URL/telegram`.
-
-No plano grátis o Render dorme depois de 15 minutos sem uso: a primeira mensagem demora cerca de 1 minuto para ter resposta.
-
-## Configuração
-
-1. `npm install`
-2. Copie `.env.example` para `.env` e preencha.
-3. Copie `data/catalog.example.json` para `data/catalog.json` com os produtos do MapOS (`id` é o id do produto no MapOS).
-4. Para a linha de comando, coloque os extratos em `data/statements/`.
-
-A pasta `data/` fica fora do git: ela guarda dados do cliente.
-
-## Desenvolvimento
-
+```bash
+npm run plan                  # reads the PDFs, writes plan.json and plan.csv to data/output/
+npm run launch                # simulates the launch
+npm run launch -- --confirm   # registers the approved sales
+npm run nfce                  # simulates issuing the receipts
+npm run nfce -- --confirm     # issues them (add --no-email to skip the email)
 ```
+
+- To approve a sale, change its `status` to `ok` in `plan.json`.
+- `plan` won't replace an existing plan unless you add `--overwrite`.
+- An approved sale without `items` gets a new suggestion at launch.
+
+### Telegram bot
+
+```bash
+npm run bot
+```
+
+Send the statement PDFs in the chat and use the buttons to plan, review, simulate and confirm. To correct an amount, reply to that sale's message with the right value. The bot's messages are in Portuguese.
+
+| Command | Action |
+| --- | --- |
+| `/plano` | Generate the plan |
+| `/pendentes` | List sales waiting for review |
+| `/lancar` | Simulate the launch |
+| `/nfce` | Simulate the receipts |
+| `/limpar` | Discard the statements received |
+| `/backup` | Export all data as JSON |
+
+If `TELEGRAM_ALLOWED_CHAT_IDS` is empty, the bot replies with the chat ID so you can add it.
+
+## Configuration
+
+| Variable | Description |
+| --- | --- |
+| `BASE_URL`, `EMAIL`, `PASSWORD` | MapOS address and login |
+| `NFCE_EMAIL` | Address that receives the receipts (defaults to `EMAIL`) |
+| `OWN_PAYERS` | Owner names, separated by commas, whose transfers are not sales |
+| `DATABASE_URL` | PostgreSQL connection. Without it, data is stored in files |
+| `TELEGRAM_BOT_TOKEN` | Token from [@BotFather](https://t.me/BotFather) |
+| `TELEGRAM_ALLOWED_CHAT_IDS` | Chat IDs allowed to use the bot, separated by commas |
+| `TELEGRAM_WEBHOOK_URL`, `TELEGRAM_WEBHOOK_SECRET` | Webhook mode only. Without a URL, the bot uses polling |
+
+## Deployment
+
+`render.yaml` describes a free [Render](https://render.com) web service, which can use a free [Neon](https://neon.com) PostgreSQL database.
+
+1. Set `DATABASE_URL` in `.env` and run `npm run push-data` to copy your local data to the database.
+2. Create a Render Blueprint from this repository and fill in the variables it asks for.
+
+Render generates the webhook secret, and the bot registers its own webhook on startup. On the free plan the service sleeps when idle, so the first message can take about a minute.
+
+## Development
+
+```bash
 npm test
+npm run typecheck
 npm run lint
 npm run format
-npm run typecheck
 ```
